@@ -5,10 +5,15 @@ const pool = require('../db');
 router.get('/', async (req, res) => {
   const conn = await pool.getConnection();
   try {
+    // 기준 월: 작업지시가 들어 있는 가장 최근 달 (데이터가 없으면 이번 달)
+    const [[latest]] = await conn.query(
+      `SELECT DATE_FORMAT(MAX(created_at), '%Y-%m') AS ym FROM work_order_headers`
+    );
     const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const thisMonth = `${year}-${month}`;
+    const thisMonth = latest?.ym
+      || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const [yearStr, month] = thisMonth.split('-');
+    const year = Number(yearStr);
 
     const [monthStats] = await conn.query(`
       SELECT COUNT(DISTINCT woh.id) AS total_orders
@@ -99,6 +104,7 @@ router.get('/', async (req, res) => {
         completed_orders: completedOrders[0].cnt      || 0,
         nc_count:         ncCount[0].cnt              || 0,
         month:            Number(month),
+        year:             year,
       },
       monthlyChart,
       ncByMonth,
